@@ -49,18 +49,25 @@ class MQTTClientWrapper:
         self.use_tls = use_tls
         self.tls_config = tls_config or {}
         
-        # Create MQTT client
-        self.client = mqtt.Client(client_id=client_id or "")
-        
+        # Create MQTT client (paho 2.x defaults to VERSION2 callbacks; keep VERSION1
+        # to match the (client, userdata, …, rc) handlers below).
+        if hasattr(mqtt, "CallbackAPIVersion"):
+            self.client = mqtt.Client(
+                callback_api_version=mqtt.CallbackAPIVersion.VERSION1,
+                client_id=client_id or "",
+            )
+        else:
+            self.client = mqtt.Client(client_id=client_id or "")
+
         # Set username and password if provided
         if username and password:
             self.client.username_pw_set(username, password)
             logger.info(f"MQTT authentication configured for user: {username}")
-        
+
         # Configure TLS if enabled
         if use_tls:
             self._configure_tls()
-        
+
         # Set callbacks
         self.client.on_connect = self._on_connect
         self.client.on_disconnect = self._on_disconnect

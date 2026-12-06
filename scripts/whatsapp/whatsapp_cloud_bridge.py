@@ -103,10 +103,11 @@ class WhatsAppCloudBridge:
         self._inbound_count = 0
         self._outbound_count = 0
         self._last_error: Optional[str] = None
+        # Unique client id so a leftover laptop process cannot steal the session.
         self._mqtt = MQTTClientWrapper(
             broker_host=self.mqtt_host,
             broker_port=self.mqtt_port,
-            client_id="whatsapp-cloud-bridge",
+            client_id="whatsapp-cloud-bridge-server",
             qos=1,
         )
         self._httpd: Optional[ThreadingHTTPServer] = None

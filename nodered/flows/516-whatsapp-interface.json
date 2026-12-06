@@ -1,0 +1,168 @@
+[
+    {
+        "id": "whatsapp_interface_comment",
+        "type": "comment",
+        "z": "tab_dashboard",
+        "name": "═══════════════ WHATSAPP INTERFACE (516 ingress) ═══════════════",
+        "info": "## WhatsApp Cloud API Command Interface\n\n**Flow Number:** 516\n**Domain:** SMS/Notifications (500-599)\n\n### Purpose\nAuthorize and normalize inbound WhatsApp (Cloud API bridge). Answer HELP locally via `whatsapp/command/send`. Dispatch other commands to flow 515 via `sms/command/dispatch` with `channel: whatsapp`. Route `sms/command/reply` when `channel=whatsapp` back to the bridge.\n\n### Docs\n[docs/WHATSAPP_INTERFACE.md](../../docs/WHATSAPP_INTERFACE.md)",
+        "x": 420,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "mqtt_in_whatsapp_received",
+        "type": "mqtt in",
+        "z": "tab_dashboard",
+        "name": "WhatsApp Received (In)",
+        "topic": "whatsapp/command/received",
+        "qos": "1",
+        "datatype": "auto",
+        "broker": "mqtt_broker_local",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 140,
+        "wires": [
+            [
+                "func_parse_whatsapp_command"
+            ]
+        ]
+    },
+    {
+        "id": "func_parse_whatsapp_command",
+        "type": "function",
+        "z": "tab_dashboard",
+        "name": "Parse + authorize WhatsApp",
+        "func": "let payload = msg.payload;\nif (Buffer.isBuffer(payload)) payload = payload.toString('utf8');\nif (typeof payload === 'string') {\n    try { payload = JSON.parse(payload); } catch (e) { return null; }\n}\nif (!payload || payload.from == null || payload.from === '' || typeof payload.text !== 'string') {\n    return null;\n}\n\nconst from = String(payload.from).trim();\nlet rawText = (payload.text || '').trim();\nif (!rawText) return null;\n\nconst digitsFrom = from.replace(/\\D/g, '');\nconst replyTo = digitsFrom.length > 0 ? digitsFrom : from;\n\nlet allowedPhones = flow.get('whatsapp_allowed_phones');\nif (!Array.isArray(allowedPhones) || allowedPhones.length === 0) {\n    allowedPhones = flow.get('sms_allowed_phones');\n}\nif (Array.isArray(allowedPhones) && allowedPhones.length > 0) {\n    const allowed = allowedPhones.some(p => {\n        const normP = String(p).replace(/\\D/g, '');\n        if (!normP) return false;\n        if (digitsFrom === normP) return true;\n        const longer = digitsFrom.length >= normP.length ? digitsFrom : normP;\n        const shorter = digitsFrom.length < normP.length ? digitsFrom : normP;\n        return longer.endsWith(shorter) || shorter.endsWith(longer);\n    });\n    if (!allowed) {\n        node.warn('WhatsApp from unauthorized number: ' + from + ' (digits: ' + digitsFrom + ')');\n        return null;\n    }\n}\n\nconst KNOWN = new Set([\n    'help','commands','list','start',\n    'boot','shutdown','stop','force','force_shutdown','status','state',\n    'gate','gate_open','gate_status',\n    'sliding_open','sliding_close','sliding_trigger','sliding_status',\n    'secondary_open','secondary_close','secondary_trigger','secondary_stop',\n    'secondary_light_left','secondary_light_right','secondary_status',\n    'garden_on','garden_off','garden_toggle','garden_status',\n    'lights_on','lights_off','lights_status','light',\n    'illum','illum_status',\n    'irrig','irrig_status',\n    'irrig_a_start','irrig_a_pause','irrig_a_resume','irrig_a_skip',\n    'irrig_b_start','irrig_b_pause','irrig_b_resume','irrig_b_skip',\n    'pump_start','pump_stop','pump_drain','pump_status',\n    'pump_trench1_on','pump_trench1_off','pump_trench2_on','pump_trench2_off',\n    'aquarium_on','aquarium_off','aquarium_toggle','aquarium_status',\n    'camera_status','camera_help',\n    'sms_status','sms_log',\n    'energy_status','energy_start','energy_stop',\n    'huawei_status',\n    'scala1_status','scala1_start','scala1_stop',\n    'consumer','consumer_status'\n]);\n\nconst tokens = rawText\n    .replace(/^\\//, '')\n    .replace(/_/g, ' ')\n    .split(/\\s+/)\n    .map(s => s.trim().toLowerCase())\n    .filter(s => s.length > 0);\n\nif (tokens.length === 0) return null;\n\nlet command = tokens[0];\nlet args = tokens.slice(1);\nfor (let n = Math.min(tokens.length, 4); n >= 2; n--) {\n    const cand = tokens.slice(0, n).join('_');\n    if (KNOWN.has(cand)) {\n        command = cand;\n        args = tokens.slice(n);\n        break;\n    }\n}\n\nmsg.whatsapp = {\n    from: replyTo,\n    command: command,\n    args: args,\n    originalText: rawText,\n    channel: 'whatsapp'\n};\nmsg.payload = payload;\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 140,
+        "wires": [
+            [
+                "func_whatsapp_ingress_router"
+            ]
+        ]
+    },
+    {
+        "id": "func_whatsapp_ingress_router",
+        "type": "function",
+        "z": "tab_dashboard",
+        "name": "HELP index or dispatch",
+        "func": "const cmd = msg.whatsapp.command;\nconst args = msg.whatsapp.args || [];\nconst to = msg.whatsapp.from;\n\nfunction replyParts(texts) {\n    const parts = (Array.isArray(texts) ? texts : [texts])\n        .map(t => String(t || '').substring(0, 150))\n        .filter(t => t.length > 0);\n    if (!parts.length) parts.push('No content.');\n    return parts.map(text => ({\n        payload: JSON.stringify({ to: to, text: text }),\n        topic: 'whatsapp/command/send'\n    }));\n}\n\nif (cmd === 'help' || cmd === 'commands' || cmd === 'list' || cmd === 'start') {\n    const domain = (args[0] || '').toLowerCase();\n    const domainHelp = {\n        server: 'SERVER: BOOT|SHUTDOWN|FORCE [dell|hp|media]. STATUS.',\n        gate: 'GATE: GATE_OPEN, GATE_STATUS. SLIDING_OPEN|CLOSE|TRIGGER|STATUS. SECONDARY_OPEN|CLOSE|TRIGGER|STOP|LIGHT_LEFT|LIGHT_RIGHT|STATUS.',\n        garden: 'GARDEN: GARDEN_ON|OFF|TOGGLE|STATUS.',\n        lights: 'LIGHTS: LIGHTS_ON|OFF|STATUS. LIGHT <1-16> ON|OFF.',\n        illum: 'ILLUM: ILLUM <1-4> ON|OFF. ILLUM OFF (all). ILLUM_STATUS.',\n        irrig: 'IRRIG: IRRIG <1-12> ON|OFF. IRRIG_STATUS. IRRIG_A|B_START|PAUSE|RESUME|SKIP.',\n        pump: 'PUMP: PUMP_START|STOP|DRAIN|STATUS. PUMP_TRENCH1|2_ON|OFF.',\n        aquarium: 'AQUARIUM: AQUARIUM_ON|OFF|TOGGLE|STATUS.',\n        camera: 'CAMERA: CAMERA_STATUS, CAMERA_HELP.',\n        sms: 'SMS: SMS_STATUS, SMS_LOG.',\n        energy: 'ENERGY: ENERGY_STATUS|START|STOP. HUAWEI_STATUS. SCALA1_STATUS|START|STOP.',\n        consumer: 'CONSUMER: CONSUMER_STATUS. CONSUMER <id> ON|OFF (front|inside|outside|hut).'\n    };\n    if (domain && domainHelp[domain]) {\n        return [replyParts(domainHelp[domain]), null];\n    }\n    if (domain) {\n        return [replyParts('Unknown domain. Try HELP ENERGY, LIGHTS, ILLUM, IRRIG, GATE, SERVER, PUMP, CONSUMER.'), null];\n    }\n    return [replyParts('Domains: SERVER GATE GARDEN LIGHTS ILLUM IRRIG PUMP AQUARIUM CAMERA SMS ENERGY CONSUMER. Send HELP <domain>.'), null];\n}\n\nconst dispatch = {\n    from: to,\n    command: cmd,\n    args: args,\n    originalText: msg.whatsapp.originalText || '',\n    channel: 'whatsapp'\n};\nreturn [null, { payload: JSON.stringify(dispatch), topic: 'sms/command/dispatch' }];",
+        "outputs": 2,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 650,
+        "y": 140,
+        "wires": [
+            [
+                "mqtt_out_whatsapp_help"
+            ],
+            [
+                "mqtt_out_whatsapp_dispatch"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt_out_whatsapp_dispatch",
+        "type": "mqtt out",
+        "z": "tab_dashboard",
+        "name": "WhatsApp → SMS Dispatch",
+        "topic": "sms/command/dispatch",
+        "qos": "1",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "mqtt_broker_local",
+        "x": 920,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "mqtt_out_whatsapp_help",
+        "type": "mqtt out",
+        "z": "tab_dashboard",
+        "name": "WhatsApp HELP Reply",
+        "topic": "whatsapp/command/send",
+        "qos": "1",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "mqtt_broker_local",
+        "x": 920,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "mqtt_in_whatsapp_reply_bus",
+        "type": "mqtt in",
+        "z": "tab_dashboard",
+        "name": "SMS Reply Bus (In)",
+        "topic": "sms/command/reply",
+        "qos": "1",
+        "datatype": "auto",
+        "broker": "mqtt_broker_local",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 260,
+        "wires": [
+            [
+                "func_format_whatsapp_reply"
+            ]
+        ]
+    },
+    {
+        "id": "func_format_whatsapp_reply",
+        "type": "function",
+        "z": "tab_dashboard",
+        "name": "Format reply for WhatsApp",
+        "func": "let payload = msg.payload;\nif (Buffer.isBuffer(payload)) payload = payload.toString('utf8');\nif (typeof payload === 'string') {\n    try { payload = JSON.parse(payload); } catch (e) { return null; }\n}\nif (!payload) return null;\n\nconst items = Array.isArray(payload) ? payload : [payload];\nconst out = [];\nfor (const item of items) {\n    if (!item || item.to == null || item.text == null) continue;\n    if (item.channel !== 'whatsapp') continue;\n    const to = String(item.to).replace(/\\D/g, '') || String(item.to);\n    const text = String(item.text).substring(0, 4096);\n    if (!to || !text) continue;\n    out.push({\n        payload: JSON.stringify({ to: to, text: text }),\n        topic: 'whatsapp/command/send'\n    });\n}\nreturn out.length ? [out] : null;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 260,
+        "wires": [
+            [
+                "mqtt_out_whatsapp_reply"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt_out_whatsapp_reply",
+        "type": "mqtt out",
+        "z": "tab_dashboard",
+        "name": "WhatsApp Reply",
+        "topic": "whatsapp/command/send",
+        "qos": "1",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "mqtt_broker_local",
+        "x": 680,
+        "y": 260,
+        "wires": []
+    }
+]

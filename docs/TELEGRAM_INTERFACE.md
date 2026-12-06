@@ -92,7 +92,7 @@ To add a new domain to help:
 
 ## 📱 SMS Parity
 
-Telegram commands are available via SMS, plus per-switch lights, illumination channels, irrigation zones, and energy breakers. See [SMS_INTERFACE.md](SMS_INTERFACE.md) for the grammar, help index, and MQTT bus (`sms/command/dispatch` / `sms/command/reply`).
+Telegram commands are available via SMS (and WhatsApp Cloud API), plus per-switch lights, illumination channels, irrigation zones, and energy breakers. See [SMS_INTERFACE.md](SMS_INTERFACE.md) for the grammar, help index, and MQTT bus (`sms/command/dispatch` / `sms/command/reply`). WhatsApp: [WHATSAPP_INTERFACE.md](WHATSAPP_INTERFACE.md).
 
 ---
 **Version**: 2.0.0  

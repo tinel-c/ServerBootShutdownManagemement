@@ -75,8 +75,11 @@ Published by `host-metrics-publisher.service` every ~15 s. See [HOST_METRICS.m
 | `sms/gateway/watchdog/heartbeat` | Heartbeat for an enrolled device (`name`) | 1 | Device → SMS gateway |
 | `sms/gateway/watchdog/status` | JSON array of enrolled devices (`name`, `interval`, `online`, `age`) | 1 | SMS gateway → Dashboard |
 | `sms/command/received` | Internal: new SMS for command processing | 1 | Node-RED 511 → 514 |
-| `sms/command/dispatch` | Authorized SMS command for domain handlers | 1 | Node-RED 514 → 515 |
-| `sms/command/reply` | SMS reply text(s) from domain handlers | 1 | Node-RED 515 → 514 |
+| `sms/command/dispatch` | Authorized command for domain handlers (`channel`: sms\|whatsapp) | 1 | Node-RED 514/516 → 515 |
+| `sms/command/reply` | Reply text(s) from domain handlers (`channel` preserved) | 1 | Node-RED 515 → 514/516 |
+| `whatsapp/command/received` | Inbound WhatsApp text from Cloud API bridge | 1 | Bridge → Node-RED 516 |
+| `whatsapp/command/send` | Outbound WhatsApp session text | 1 | Node-RED 516 → Bridge |
+| `whatsapp/bridge/status` | WhatsApp bridge liveness | 1 | Bridge → subscribers |
 | `irrigation/command/area_a` | Lawn program control (`ON`/`pause`/`resume`/`skip`) | 1 | SMS 515 → irrigation bridge |
 | `irrigation/command/area_b` | Flowers program control (same payloads) | 1 | SMS 515 → irrigation bridge |
 
@@ -984,24 +987,33 @@ SMS message text string
 
 ### SMS Command Dispatch / Reply (Internal Node-RED)
 
-**Topic:** `sms/command/dispatch` (514 → 515)
+**Topic:** `sms/command/dispatch` (514/516 → 515)
 
 ```json
 {
   "from": "40740244845",
   "command": "energy_status",
   "args": [],
-  "originalText": "ENERGY STATUS"
+  "originalText": "ENERGY STATUS",
+  "channel": "sms"
 }
 ```
 
-**Topic:** `sms/command/reply` (515 → 514)
+`channel` is `whatsapp` when dispatched from flow 516; omitted or `sms` from flow 514. Flow 515 defaults missing channel to `sms`.
+
+**Topic:** `sms/command/reply` (515 → 514/516)
 
 ```json
-{ "to": "40740244845", "text": "Victron SOC 84% ..." }
+{ "to": "40740244845", "text": "Victron SOC 84% ...", "channel": "sms" }
 ```
 
-Flow 514 alone publishes `sms/gateway/command/send` for command replies (3 s delay, then 1 message per 5 s). Full command grammar: [SMS_INTERFACE.md](SMS_INTERFACE.md).
+Flow 514 publishes `sms/gateway/command/send` for `channel` missing/`sms` (3 s delay, then 1 message per 5 s). Flow 516 publishes `whatsapp/command/send` when `channel` is `whatsapp`. Full command grammar: [SMS_INTERFACE.md](SMS_INTERFACE.md). WhatsApp setup: [WHATSAPP_INTERFACE.md](WHATSAPP_INTERFACE.md).
+
+### WhatsApp Cloud API bridge
+
+**Topics:** `whatsapp/command/received`, `whatsapp/command/send`, `whatsapp/bridge/status`
+
+Bridge service `whatsapp-cloud-bridge.service` on the automation host. Inbound payload: `{ from, text, timestamp, message_id }`. Outbound: `{ to, text }`.
 
 ### Irrigation program bridge
 

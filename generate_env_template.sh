@@ -82,6 +82,17 @@ TELEGRAM_BOT_TOKEN=123456789:ABCdefGHIjklMNOpqrsTUVwxyz
 TELEGRAM_ALLOWED_USERS=123456789,987654321
 
 # -----------------------------------------------------------------------------
+# WhatsApp Cloud API bridge (Optional — command replies; see docs/WHATSAPP_INTERFACE.md)
+# -----------------------------------------------------------------------------
+WHATSAPP_TOKEN=
+WHATSAPP_PHONE_NUMBER_ID=
+WHATSAPP_VERIFY_TOKEN=
+WHATSAPP_APP_SECRET=
+WHATSAPP_GRAPH_VERSION=v21.0
+WHATSAPP_HTTP_HOST=127.0.0.1
+WHATSAPP_HTTP_PORT=8787
+
+# -----------------------------------------------------------------------------
 # Logging Configuration (Optional)
 # -----------------------------------------------------------------------------
 LOG_LEVEL=INFO

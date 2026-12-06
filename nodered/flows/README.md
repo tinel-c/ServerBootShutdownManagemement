@@ -443,14 +443,27 @@ Full command list: [docs/SMS_INTERFACE.md](../../docs/SMS_INTERFACE.md).
 
 Deploy: `node nodered/live-connection/scripts/deploy-flow-515.mjs`
 
+### 516-whatsapp-interface.json
+**WhatsApp Cloud API command ingress**
+
+- Subscribes to `whatsapp/command/received` (from `whatsapp-cloud-bridge.service`).
+- Authorizes with `sms_allowed_phones` (or optional `whatsapp_allowed_phones`).
+- Same command normalize / HELP index as flow 514.
+- Publishes `sms/command/dispatch` with `channel: "whatsapp"` (handlers stay in 515).
+- Routes `sms/command/reply` when `channel=whatsapp` to `whatsapp/command/send`.
+
+Docs: [docs/WHATSAPP_INTERFACE.md](../../docs/WHATSAPP_INTERFACE.md).
+
+Deploy: `node nodered/live-connection/scripts/deploy-flow-516.mjs` (after updated 515).
+
 **Configuration (Dashboard → SMS Gateway tab):**
-- **Allowed phones (SMS commands)**: Comma-separated numbers. Default: `+40740244845, +40745218721`.
+- **Allowed phones (SMS commands)**: Comma-separated numbers. Default: `+40740244845, +40745218721`. Also used for WhatsApp unless `whatsapp_allowed_phones` is set.
 
 **SMS Forwarding**: All received SMS are forwarded to the emergency number in flow 511; only allowlisted numbers execute commands.
 
-**Dependencies**: Flow 511 (`sms/command/received`), flow 515 (`sms/command/dispatch` / reply), `mqtt_broker_local`.
+**Dependencies**: Flow 511 (`sms/command/received`), flow 515 (`sms/command/dispatch` / reply), `mqtt_broker_local`. WhatsApp also needs the Cloud API bridge + public HTTPS webhook.
 
-**Import**: After 511; deploy 515 with 514.
+**Import**: After 511; deploy 515 with 514; deploy 516 after 515.
 
 ---
 

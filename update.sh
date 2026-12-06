@@ -33,7 +33,8 @@ systemctl stop mqtt-boot-listener.service \
                victron-mqtt-publisher.service \
                victron-solar-forecast-publisher.service \
                huawei-mqtt-publisher.service \
-               grundfos-scala1-mqtt-publisher.service || true
+               grundfos-scala1-mqtt-publisher.service \
+               whatsapp-cloud-bridge.service || true
 sleep 1
 print_info "Services stopped."
 
@@ -89,7 +90,11 @@ print_info "Configuration backed up to: $BACKUP_DIR"
 print_step "Step 3: Updating Python scripts..."
 cp -r "$SCRIPT_DIR/scripts/"* "$INSTALL_DIR/scripts/"
 print_info "✓ Python scripts updated"
-
+if [ -d "$SCRIPT_DIR/docs" ]; then
+    mkdir -p "$INSTALL_DIR/docs"
+    cp -r "$SCRIPT_DIR/docs/"* "$INSTALL_DIR/docs/"
+    print_info "✓ Docs updated"
+fi
 # Step 3b: Update device integrations (Victron, Huawei, …)
 print_step "Step 3b: Updating device integrations..."
 mkdir -p "$INSTALL_DIR/device"
@@ -120,6 +125,7 @@ if [ -d "$SCRIPT_DIR/device/energy-consumers" ]; then
 fi
 cp "$SCRIPT_DIR/install_victron_service.sh" "$SCRIPT_DIR/install_huawei_service.sh" \
    "$SCRIPT_DIR/install_grundfos_service.sh" "$SCRIPT_DIR/install_energy_consumers_service.sh" \
+   "$SCRIPT_DIR/install_whatsapp_bridge_service.sh" \
    "$INSTALL_DIR/" 2>/dev/null || true
 cp -r "$SCRIPT_DIR/scripts/install" "$INSTALL_DIR/scripts/" 2>/dev/null || true
 if [ -f "$SCRIPT_DIR/config/tuya_roles.yaml" ]; then
@@ -299,6 +305,15 @@ if [ -f "$INSTALL_DIR/config/tuya_devices.json" ] && \
 else
     print_warn "Tuya registry or consumers_registry.yaml missing — energy-consumers-publisher not started"
 fi
+# WhatsApp bridge — only if secrets are present (optional)
+if [ -f "$INSTALL_DIR/config/.env" ] && \
+   grep -q '^WHATSAPP_TOKEN=.\+' "$INSTALL_DIR/config/.env" 2>/dev/null && \
+   [ -x "$INSTALL_DIR/install_whatsapp_bridge_service.sh" ]; then
+    bash "$INSTALL_DIR/install_whatsapp_bridge_service.sh" || \
+        print_warn "WhatsApp bridge install failed — see docs/WHATSAPP_INTERFACE.md"
+else
+    print_warn "WhatsApp secrets missing — whatsapp-cloud-bridge.service not started (optional)"
+fi
 print_info "✓ Services restarted"
 
 # Update complete
@@ -321,12 +336,14 @@ echo "  systemctl status victron-solar-forecast-publisher.service"
 echo "  systemctl status huawei-mqtt-publisher.service"
 echo "  systemctl status grundfos-scala1-mqtt-publisher.service"
 echo "  systemctl status energy-consumers-publisher.service"
+echo "  systemctl status whatsapp-cloud-bridge.service"
 echo ""
 print_info "View logs with:"
 echo "  journalctl -u status-publisher.service -f"
 echo "  journalctl -u victron-mqtt-publisher.service -f"
 echo "  journalctl -u huawei-mqtt-publisher.service -f"
 echo "  journalctl -u grundfos-scala1-mqtt-publisher.service -f"
+echo "  journalctl -u whatsapp-cloud-bridge.service -f"
 echo ""
 print_info "Media server (v3.14.0+, optional):"
 echo "  Merge media_server into config/server_config.yaml if missing — compare with repo template"

@@ -12,6 +12,7 @@ if (!payload || !payload.command || payload.from == null) return null;
 const cmd = String(payload.command).toLowerCase();
 const args = Array.isArray(payload.args) ? payload.args.map(a => String(a).toLowerCase()) : [];
 const to = String(payload.from).replace(/\D/g, '') || String(payload.from);
+const channel = (payload.channel === 'whatsapp') ? 'whatsapp' : 'sms';
 
 function reply(text) {
     const parts = [];
@@ -22,7 +23,7 @@ function reply(text) {
     }
     if (t.length) parts.push(t);
     if (!parts.length) parts.push('OK');
-    return parts.map(p => ({ payload: JSON.stringify({ to: to, text: p }), topic: 'sms/command/reply' }));
+    return parts.map(p => ({ payload: JSON.stringify({ to: to, text: p, channel: channel }), topic: 'sms/command/reply' }));
 }
 function mqttAndReply(topic, mqttPayload, replyText) {
     const out = reply(replyText);
@@ -380,7 +381,7 @@ nodes = [
         "type": "comment",
         "z": "tab_dashboard",
         "name": "═══════════════ SMS DOMAIN GATEWAY (515) ═══════════════",
-        "info": "## SMS Domain Gateway\n\n**Flow 515** — handles `sms/command/dispatch`, publishes `sms/command/reply` and device MQTT commands.\nSee docs/SMS_INTERFACE.md.",
+        "info": "## SMS Domain Gateway\n\n**Flow 515** — handles `sms/command/dispatch`, publishes `sms/command/reply` (preserves `channel`: sms|whatsapp) and device MQTT commands.\nSee docs/SMS_INTERFACE.md and docs/WHATSAPP_INTERFACE.md.",
         "x": 420,
         "y": 40,
         "wires": [],

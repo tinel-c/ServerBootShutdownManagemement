@@ -915,6 +915,7 @@ ServerBootShutdownManagemement/
 - [Grundfos SCALA1 *(planned)*](docs/GRUNDGOS_SCALA1.md) - BLE scaffolding; not production-ready
 - [Telegram Interface](docs/TELEGRAM_INTERFACE.md) - Bot command reference & gateway
 - [SMS Interface](docs/SMS_INTERFACE.md) - SMS command reference & emergency forwarding
+- [WhatsApp Interface](docs/WHATSAPP_INTERFACE.md) - Cloud API command connector (flow 516)
 - [Troubleshooting](docs/TROUBLESHOOTING.md) - Common issues
 
 ### Multi-Domain Automation System (NEW v3.0)

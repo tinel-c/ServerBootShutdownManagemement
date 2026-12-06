@@ -2,6 +2,8 @@
 
 SMS is a command gateway with the same reach as Telegram, plus per-switch control for lights, illumination channels, irrigation zones, and energy breakers. Texts are pull-only: you send a command, the gateway replies. State-change alerts stay on Telegram.
 
+WhatsApp Cloud API uses the same grammar and flow **515** domain handlers (ingress is flow **516**). See [WHATSAPP_INTERFACE.md](WHATSAPP_INTERFACE.md).
+
 ## Overview
 
 1. Phone texts the SIM on the ESP32 SMS gateway.
@@ -102,9 +104,9 @@ Unknown command → one SMS: `Unknown. Send HELP`.
 | Topic | Direction | Payload |
 |-------|-----------|---------|
 | `sms/command/received` | 511 → 514 | `{ messages, messageCount, latest }` |
-| `sms/command/dispatch` | 514 → 515 | `{ from, command, args, originalText }` |
-| `sms/command/reply` | 515 → 514 | `{ to, text }` or array of parts |
-| `sms/gateway/command/send` | 514 → gateway | `{ to, text }` (JSON string) |
+| `sms/command/dispatch` | 514/516 → 515 | `{ from, command, args, originalText, channel? }` (`channel` is `whatsapp` from 516; default `sms`) |
+| `sms/command/reply` | 515 → 514/516 | `{ to, text, channel }` or array of parts |
+| `sms/gateway/command/send` | 514 → gateway | `{ to, text }` (JSON string; SMS channel only) |
 | `irrigation/command/area_a` | 515 → 420 bridge | `ON` / `pause` / `resume` / `skip` |
 | `irrigation/command/area_b` | 515 → 420 bridge | same |
 
@@ -124,5 +126,5 @@ Hardcoded in flow 511. All received SMS are forwarded; only allowlisted numbers 
 - Late reply: 3 s delay before the first reply, then 5 s between parts.
 - Unknown command: send `HELP`, then `HELP <domain>`.
 
-**Version:** 2.0.0  
-**Last Updated:** November 2026
+**Version:** 2.1.0  
+**Last Updated:** December 2026

@@ -4,7 +4,7 @@
         "type": "comment",
         "z": "tab_dashboard",
         "name": "═══════════════ SMS GATEWAY INTERFACE (514 ingress) ═══════════════",
-        "info": "## SMS Gateway Command Interface\n\n**Flow Number:** 514\n**Domain:** SMS/Notifications (500-599)\n\n### Purpose\nAuthorize and normalize inbound SMS. Answer HELP index locally. Dispatch all other commands to flow 515 via `sms/command/dispatch`. Queue replies from `sms/command/reply` onto `sms/gateway/command/send` (sole reply path).\n\n### Docs\n[docs/SMS_INTERFACE.md](../../docs/SMS_INTERFACE.md)",
+        "info": "## SMS Gateway Command Interface\n\n**Flow Number:** 514\n**Domain:** SMS/Notifications (500-599)\n\n### Purpose\nAuthorize and normalize inbound SMS. Answer HELP index locally. Dispatch all other commands to flow 515 via `sms/command/dispatch`. Queue replies from `sms/command/reply` onto `sms/gateway/command/send` when `channel` is missing or `sms` (WhatsApp replies go through flow 516).\n\n### Docs\n[docs/SMS_INTERFACE.md](../../docs/SMS_INTERFACE.md)",
         "x": 400,
         "y": 40,
         "wires": []
@@ -115,7 +115,7 @@
         "type": "function",
         "z": "tab_dashboard",
         "name": "Format reply for modem",
-        "func": "let payload = msg.payload;\nif (Buffer.isBuffer(payload)) payload = payload.toString('utf8');\nif (typeof payload === 'string') {\n    try { payload = JSON.parse(payload); } catch (e) { return null; }\n}\nif (!payload) return null;\n\nconst items = Array.isArray(payload) ? payload : [payload];\nconst out = [];\nfor (const item of items) {\n    if (!item || item.to == null || item.text == null) continue;\n    const to = String(item.to).replace(/\\D/g, '') || String(item.to);\n    const text = String(item.text).substring(0, 150);\n    if (!to || !text) continue;\n    out.push({\n        payload: JSON.stringify({ to: to, text: text }),\n        topic: 'sms/gateway/command/send'\n    });\n}\nreturn out.length ? [out] : null;",
+        "func": "let payload = msg.payload;\nif (Buffer.isBuffer(payload)) payload = payload.toString('utf8');\nif (typeof payload === 'string') {\n    try { payload = JSON.parse(payload); } catch (e) { return null; }\n}\nif (!payload) return null;\n\nconst items = Array.isArray(payload) ? payload : [payload];\nconst out = [];\nfor (const item of items) {\n    if (!item || item.to == null || item.text == null) continue;\n    // WhatsApp replies are handled by flow 516\n    if (item.channel === 'whatsapp') continue;\n    const to = String(item.to).replace(/\\D/g, '') || String(item.to);\n    const text = String(item.text).substring(0, 150);\n    if (!to || !text) continue;\n    out.push({\n        payload: JSON.stringify({ to: to, text: text }),\n        topic: 'sms/gateway/command/send'\n    });\n}\nreturn out.length ? [out] : null;",
         "outputs": 1,
         "noerr": 0,
         "initialize": "",

@@ -135,6 +135,9 @@ fi
 
 # Step 4: Update systemd service files
 print_step "Step 4: Updating systemd services..."
+mkdir -p "$INSTALL_DIR/systemd"
+cp "$SCRIPT_DIR/systemd/"*.service "$INSTALL_DIR/systemd/" 2>/dev/null || true
+cp "$SCRIPT_DIR/systemd/"*.timer "$INSTALL_DIR/systemd/" 2>/dev/null || true
 cp "$SCRIPT_DIR/systemd/"*.service /etc/systemd/system/
 cp "$SCRIPT_DIR/systemd/"*.timer /etc/systemd/system/ 2>/dev/null || true
 systemctl daemon-reload
